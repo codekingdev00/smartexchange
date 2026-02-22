@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Auth + OTP (Nodemailer) · SmartExchange</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    /* ========== YOUR EXACT NAVY/GOLD STYLES (unchanged) ========== */
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #0b1426;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      margin: 0;
+    }
+    .container {
+      background-color: #131f33;
+      border-radius: 16px;
+      padding: 40px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      width: 100%;
+      max-width: 450px;
+      border: 1px solid #1e2a40;
+    }
+    .logo { text-align: center; margin-bottom: 30px; }
+    .logo img { width:50%; border-radius:50%; border:2px solid #fcd535; background-color:#0f1b2e; }
+    .auth-toggle {
+      display: flex;
+      background: #0f1b2e;
+      border-radius: 50px;
+      padding: 5px;
+      margin-bottom: 30px;
+      position: relative;
+      border: 1px solid #1e2a40;
+    }
+    .toggle-slider {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      width: calc(50% - 5px);
+      height: calc(100% - 10px);
+      background: #131f33;
+      border-radius: 50px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+      transition: transform 0.3s ease;
+      z-index: 1;
+      border: 1px solid #2a3a55;
+    }
+    .toggle-slider.login { transform: translateX(0); }
+    .toggle-slider.register { transform: translateX(100%); }
+    .toggle-btn {
+      flex:1;
+      padding:15px;
+      border:none;
+      background:transparent;
+      font-size:1rem;
+      font-weight:600;
+      color:#8f9bb3;
+      cursor:pointer;
+      position:relative;
+      z-index:2;
+      transition:color 0.3s;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+    }
+    .toggle-btn.active { color:#fcd535; }
+    .auth-form { display:flex; flex-direction:column; gap:20px; }
+    .form-group { position:relative; }
+    .form-group i:not(.password-toggle) {
+      position:absolute; left:15px; top:50%; transform:translateY(-50%);
+      color:#8f9bb3; font-size:1.1rem; z-index:1;
+    }
+    .password-toggle {
+      position:absolute; right:15px; top:50%; transform:translateY(-50%);
+      color:#8f9bb3; font-size:1.1rem; cursor:pointer; z-index:2;
+      transition:color 0.3s;
+    }
+    .password-toggle:hover { color:#fcd535; }
+    input, select {
+      width:100%; padding:15px 45px 15px 45px;
+      border:1px solid #1e2a40; border-radius:10px; font-size:1rem;
+      transition:all 0.3s; background-color:#0f1b2e; color:#ffffff;
+    }
+    input::placeholder { color:#5f6f8a; opacity:0.8; }
+    select { color:#ffffff; background-color:#0f1b2e; }
+    select option { background-color:#131f33; color:#fff; }
+    input:focus, select:focus {
+      outline:none; border-color:#fcd535; box-shadow:0 0 0 3px rgba(252,213,53,0.15);
+    }
+    .profile-pic-section { text-align:center; margin-bottom:20px; }
+    .profile-pic-container {
+      position:relative; display:inline-block; cursor:pointer;
+    }
+    .profile-pic-preview {
+      width:120px; height:120px; border-radius:50%;
+      object-fit:cover; border:4px solid #fcd535; background:#1e2a40;
+      transition:all 0.3s;
+    }
+    .profile-pic-preview:hover { transform:scale(1.05); border-color:#ffe16b; }
+    .profile-pic-overlay {
+      position:absolute; bottom:5px; right:5px; width:35px; height:35px;
+      background:#fcd535; border-radius:50%; display:flex; align-items:center;
+      justify-content:center; color:#0b1426; font-size:1rem; border:3px solid #131f33;
+      transition:all 0.3s; font-weight:bold;
+    }
+    .profile-pic-container:hover .profile-pic-overlay { background:#ffe16b; transform:scale(1.1); }
+    .profile-pic-input { display:none; }
+    .profile-pic-hint { color:#bfc9d4; font-size:0.9rem; margin-top:10px; }
+    .user-type-section { margin:20px 0; }
+    .user-type-title { text-align:center; margin-bottom:15px; color:#ffffff; font-weight:600; }
+    .user-type-options { display:flex; gap:15px; justify-content:center; }
+    .user-type-option {
+      flex:1; display:flex; flex-direction:column; align-items:center;
+      padding:20px; border:2px solid #1e2a40; border-radius:12px; cursor:pointer;
+      transition:all 0.3s; background:#0f1b2e;
+    }
+    .user-type-option:hover {
+      border-color:#fcd535; transform:translateY(-3px);
+      box-shadow:0 5px 15px rgba(252,213,53,0.15);
+    }
+    .user-type-option.selected {
+      border-color:#fcd535; background:rgba(252,213,53,0.08);
+      box-shadow:0 5px 15px rgba(252,213,53,0.2);
+    }
+    .user-type-icon {
+      width:60px; height:60px; border-radius:50%; display:flex; align-items:center;
+      justify-content:center; font-size:1.8rem; margin-bottom:15px; color:white;
+    }
+    .user-type-buyer .user-type-icon { background:linear-gradient(45deg,#0b1426,#1e3a5f); border:2px solid #fcd535; }
+    .user-type-seller .user-type-icon { background:linear-gradient(45deg,#1a1f33,#2a3f66); border:2px solid #fcd535; }
+    .user-type-label { font-weight:600; margin-bottom:5px; color:#ffffff; }
+    .user-type-desc { font-size:0.85rem; color:#bfc9d4; text-align:center; line-height:1.4; }
+    .user-type-rewards { display:flex; gap:15px; margin-top:10px; justify-content:center; }
+    .reward-badge {
+      display:flex; align-items:center; gap:5px; padding:5px 10px;
+      border-radius:15px; font-size:0.8rem; font-weight:600;
+    }
+    .buyer-reward, .seller-reward { background:rgba(252,213,53,0.15); color:#fcd535; }
+    .submit-btn {
+      background:#fcd535; color:#0b1426; border:none; padding:18px;
+      border-radius:10px; font-size:1.1rem; font-weight:bold; cursor:pointer;
+      transition:all 0.3s; display:flex; align-items:center; justify-content:center;
+      gap:10px; margin-top:10px; position:relative; overflow:hidden;
+    }
+    .submit-btn:hover:not(:disabled) { background-color:#e6be2c; transform:translateY(-2px); box-shadow:0 6px 20px rgba(252,213,53,0.3); }
+    .submit-btn:disabled { opacity:0.6; cursor:not-allowed; background-color:#7e691f; }
+    .hidden { display:none; }
+    .message {
+      padding:15px; border-radius:10px; margin-bottom:20px; text-align:center;
+      font-weight:500; display:flex; align-items:center; justify-content:center;
+      gap:10px; animation:slideDown 0.3s ease;
+    }
+    .message.success { background:rgba(252,213,53,0.15); color:#fcd535; border:1px solid #fcd535; }
+    .message.error { background:rgba(255,82,82,0.15); color:#ff6b6b; border:1px solid #ff6b6b; }
+    .message.warning { background:rgba(252,213,53,0.1); color:#ffb347; border:1px solid #fcd535; }
+    .loading-overlay {
+      position:fixed; top:0; left:0; right:0; bottom:0;
+      background:rgba(11,20,38,0.9); display:flex; align-items:center;
+      justify-content:center; z-index:1000; opacity:0; visibility:hidden;
+      transition:all 0.3s ease;
+    }
+    .loading-overlay.active { opacity:1; visibility:visible; }
+    .loading-spinner { width:50px; height:50px; border:4px solid #1e2a40; border-top:4px solid #fcd535; border-radius:50%; animation:spin 1s linear infinite; }
+    .btn-content { display:flex; align-items:center; justify-content:center; gap:10px; transition:opacity 0.3s; }
+    .loading .btn-content { opacity:0.6; }
+    .btn-spinner { display:none; width:20px; height:20px; border:3px solid rgba(11,20,38,0.2); border-radius:50%; border-top-color:#0b1426; animation:spin 1s linear infinite; }
+    .loading .btn-spinner { display:block; }
+    .compression-info, .file-info { color:#8f9bb3; }
+    .file-info { color:#fcd535; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 10%,30%,50%,70%,90%{transform:translateX(-5px)} 20%,40%,60%,80%{transform:translateX(5px)} }
+    .shake { animation:shake 0.5s ease; }
+    @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(252,213,53,0.5)} 70%{box-shadow:0 0 0 10px rgba(252,213,53,0)} 100%{box-shadow:0 0 0 0 rgba(252,213,53,0)} }
+    .pulse { animation:pulse 1.5s infinite; }
+    @keyframes slideDown { from{opacity:0; transform:translateY(-20px)} to{opacity:1; transform:translateY(0)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    @media (max-width:500px){ .container{padding:25px} .user-type-options{flex-direction:column} }
+    .register-link, .subtitle { color:#8f9bb3; }
+    a { color:#fcd535; text-decoration:none; }
+    a:hover { text-decoration:underline; }
+
+    /* OTP specific additions */
+    .otp-input-group { display:flex; gap:10px; justify-content:center; margin:20px 0; }
+    .otp-digit {
+      width:50px; height:60px; text-align:center; font-size:1.8rem;
+      border:2px solid #1e2a40; border-radius:12px; background:#0f1b2e;
+      color:#fcd535; font-weight:bold; outline:none;
+    }
+    .otp-digit:focus { border-color:#fcd535; box-shadow:0 0 0 2px rgba(252,213,53,0.3); }
+    .resend-link { color:#8f9bb3; font-size:0.9rem; text-align:center; margin-top:15px; }
+    .resend-link a { color:#fcd535; cursor:pointer; }
+    .info-email { color:#fcd535; font-weight:500; }
+  </style>
+</head>
+<body>
+<div class="loading-overlay" id="globalLoading"><div class="loading-spinner"></div></div>
+
+<div class="container" id="mainAuthContainer">
+  <div class="logo">
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23131f33' stroke='%23fcd535' stroke-width='4'/%3E%3Ctext x='50' y='70' font-size='44' text-anchor='middle' fill='%23fcd535' font-family='Arial'%3E⍥%3C/text%3E%3C/svg%3E" alt="logo">
+  </div>
+
+  <!-- Auth toggle -->
+  <div class="auth-toggle" id="authToggleRow">
+    <div class="toggle-slider login" id="toggleSlider"></div>
+    <button class="toggle-btn active" id="loginToggle"><i class="fas fa-sign-in-alt"></i> Login</button>
+    <button class="toggle-btn" id="registerToggle"><i class="fas fa-user-plus"></i> Register</button>
+  </div>
+
+  <div id="messageContainer"></div>
+
+  <!-- LOGIN FORM -->
+  <form id="loginForm" class="auth-form">
+    <div class="form-group"><i class="fas fa-envelope"></i><input type="email" id="loginEmail" placeholder="Email Address" required></div>
+    <div class="form-group"><i class="fas fa-lock"></i><input type="password" id="loginPassword" placeholder="Password" required><i class="fas fa-eye password-toggle" id="toggleLoginPassword" onclick="togglePassword('loginPassword', 'toggleLoginPassword')"></i></div>
+    <button type="submit" class="submit-btn" id="loginBtn"><div class="btn-spinner"></div><div class="btn-content"><i class="fas fa-sign-in-alt"></i><span>Sign In</span></div></button>
+  </form>
+
+  <!-- REGISTER FORM (exactly as yours) -->
+  <form id="registerForm" class="auth-form hidden">
+    <div class="profile-pic-section">
+      <div class="profile-pic-container" id="profilePicContainer">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%231e2a40' stroke='%23fcd535' stroke-width='3'/%3E%3Ctext x='50' y='70' font-size='44' text-anchor='middle' fill='%23fcd535' font-family='Arial'%3E👤%3C/text%3E%3C/svg%3E" class="profile-pic-preview" id="profilePicPreview">
+        <div class="profile-pic-overlay"><i class="fas fa-camera"></i></div>
+        <input type="file" id="profilePicInput" class="profile-pic-input" accept="image/*" capture="user">
+      </div>
+      <p class="profile-pic-hint">Click to upload (gold border)</p>
+      <div class="file-info" id="fileInfo"></div>
+    </div>
+    <div class="user-type-section">
+      <div class="user-type-title">Select Your Role</div>
+      <div class="user-type-options">
+        <div class="user-type-option user-type-buyer" id="buyerOption" data-type="buyer"><div class="user-type-icon"><i class="fas fa-shopping-cart"></i></div><div class="user-type-label">Buyer</div><div class="user-type-desc">0.5% rewards</div><div class="user-type-rewards"><div class="reward-badge buyer-reward"><i class="fas fa-gift"></i><span>0.5%</span></div></div></div>
+        <div class="user-type-option user-type-seller" id="sellerOption" data-type="seller"><div class="user-type-icon"><i class="fas fa-store"></i></div><div class="user-type-label">Seller</div><div class="user-type-desc">1% rewards</div><div class="user-type-rewards"><div class="reward-badge seller-reward"><i class="fas fa-gift"></i><span>1%</span></div></div></div>
+      </div>
+      <input type="hidden" id="userType" value="both">
+    </div>
+    <div class="form-group"><i class="fas fa-user"></i><input type="text" id="registerName" placeholder="Full Name" required></div>
+    <div class="form-group"><i class="fas fa-envelope"></i><input type="email" id="registerEmail" placeholder="Email Address" required></div>
+    <div class="form-group"><i class="fas fa-phone"></i><input type="tel" id="registerPhone" placeholder="Phone Number (+234)" required></div>
+    <div class="form-group"><i class="fas fa-map-marker-alt"></i><input type="text" id="registerAddress" placeholder="Address" required></div>
+    <div class="form-group"><i class="fas fa-venus-mars"></i><select id="registerGender" required><option value="">Select Gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></div>
+    <div class="form-group"><i class="fas fa-calendar"></i><input type="date" id="registerDob" required></div>
+    <div class="form-group"><i class="fas fa-lock"></i><input type="password" id="registerPassword" placeholder="Password (min. 6)" required><i class="fas fa-eye password-toggle" id="toggleRegisterPassword" onclick="togglePassword('registerPassword', 'toggleRegisterPassword')"></i></div>
+    <div class="form-group"><i class="fas fa-lock"></i><input type="password" id="registerConfirmPassword" placeholder="Confirm Password" required><i class="fas fa-eye password-toggle" id="toggleRegisterConfirmPassword" onclick="togglePassword('registerConfirmPassword', 'toggleRegisterConfirmPassword')"></i></div>
+    <button type="submit" class="submit-btn" id="registerBtn"><div class="btn-spinner"></div><div class="btn-content"><i class="fas fa-user-plus"></i><span>Create Account</span></div></button>
+  </form>
+
+  <!-- OTP VERIFICATION PANEL -->
+  <div id="otpVerificationPanel" class="hidden">
+    <h3 style="color:#fff; text-align:center; margin-bottom:10px;">📧 Email verification</h3>
+    <p style="color:#bfc9d4; text-align:center; margin-bottom:5px;">We sent a 6-digit code to</p>
+    <p class="info-email" id="otpEmailDisplay" style="text-align:center; margin-bottom:20px;"></p>
+    <div class="otp-input-group">
+      <input type="text" maxlength="1" class="otp-digit" id="otp1" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" id="otp2" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" id="otp3" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" id="otp4" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" id="otp5" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" id="otp6" inputmode="numeric">
+    </div>
+    <button class="submit-btn" id="verifyOtpBtn"><i class="fas fa-check-circle"></i> Verify OTP</button>
+    <div class="resend-link">Didn't receive code? <a id="resendOtpLink">Resend</a></div>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-auth.js";
+  import { getDatabase, ref, set, update, get } from "https://www.gstatic.com/firebasejs/10.12.1/firebase-database.js";
+
+  // ========== FIREBASE CONFIG ==========
+  const firebaseConfig = {
+    apiKey: "AIzaSyAlBnT8hp5XzMB6uSRT0wp37Iz4R5HJntI",
+    authDomain: "smartexchange-a4d2a.firebaseapp.com",
+    databaseURL: "https://smartexchange-a4d2a-default-rtdb.firebaseio.com",
+    projectId: "smartexchange-a4d2a",
+    storageBucket: "smartexchange-a4d2a.firebasestorage.app",
+    messagingSenderId: "66931296896",
+    appId: "1:66931296896:web:3e1ca91a5c96a790397465"
+  };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const database = getDatabase(app);
+
+  // ========== DOM ELEMENTS ==========
+  const loginToggle = document.getElementById('loginToggle');
+  const registerToggle = document.getElementById('registerToggle');
+  const toggleSlider = document.getElementById('toggleSlider');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+  const messageContainer = document.getElementById('messageContainer');
+  const globalLoading = document.getElementById('globalLoading');
+  const profilePicContainer = document.getElementById('profilePicContainer');
+  const profilePicInput = document.getElementById('profilePicInput');
+  const profilePicPreview = document.getElementById('profilePicPreview');
+  const fileInfo = document.getElementById('fileInfo');
+  const userTypeInput = document.getElementById('userType');
+  const buyerOption = document.getElementById('buyerOption');
+  const sellerOption = document.getElementById('sellerOption');
+  
+  // OTP elements
+  const otpPanel = document.getElementById('otpVerificationPanel');
+  const otpEmailDisplay = document.getElementById('otpEmailDisplay');
+  const verifyOtpBtn = document.getElementById('verifyOtpBtn');
+  const resendLink = document.getElementById('resendOtpLink');
+  const otpInputs = ['otp1','otp2','otp3','otp4','otp5','otp6'].map(id => document.getElementById(id));
+
+  // ========== STATE ==========
+  let activeForm = 'login';
+  let selectedProfilePic = null;
+  let profilePicBase64 = null;
+  let selectedUserType = 'both';
+  
+  // OTP state
+  let currentOtpCode = null;
+  let pendingUser = null;      // { email, password, uid, userType }
+  let otpExpiry = null;
+
+  // ========== CONFIGURATION ==========
+  // ✅ YOUR ACTUAL RENDER BACKEND URL - UPDATED!
+  const OTP_API_URL = 'https://otp-backend-hewk.onrender.com/api/send-otp';
+
+  // ========== HELPER FUNCTIONS ==========
+  function showGlobalLoading(show = true) {
+    if (show) { globalLoading.classList.add('active'); document.body.style.overflow = 'hidden'; } 
+    else { globalLoading.classList.remove('active'); document.body.style.overflow = 'auto'; }
+  }
+  
+  function showButtonLoading(button, show = true, text = null) {
+    if (show) { 
+      button.classList.add('loading'); button.disabled = true; 
+      if (text) { const span = button.querySelector('.btn-content span'); if (span) span.textContent = text; } 
+    } else { 
+      button.classList.remove('loading'); button.disabled = false; 
+    }
+  }
+  
+  function showMessage(text, type = 'error') { 
+    const icon = type === 'success' ? 'fa-check-circle' : type === 'warning' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle'; 
+    messageContainer.innerHTML = `<div class="message ${type}"><i class="fas ${icon}"></i><span>${text}</span></div>`; 
+    if (type === 'success') setTimeout(() => { if (messageContainer.innerHTML.includes(text)) messageContainer.innerHTML = ''; }, 5000); 
+  }
+  
+  // ========== TOGGLE FUNCTIONS ==========
+  loginToggle.addEventListener('click', () => setActiveForm('login'));
+  registerToggle.addEventListener('click', () => setActiveForm('register'));
+  
+  function setActiveForm(form) {
+    activeForm = form;
+    toggleSlider.className = `toggle-slider ${form}`;
+    loginToggle.classList.toggle('active', form === 'login');
+    registerToggle.classList.toggle('active', form === 'register');
+    if (form === 'login') { 
+      loginForm.classList.remove('hidden'); 
+      registerForm.classList.add('hidden'); 
+    } else { 
+      loginForm.classList.add('hidden'); 
+      registerForm.classList.remove('hidden'); 
+    }
+    messageContainer.innerHTML = ''; 
+    fileInfo.textContent = '';
+  }
+  
+  // ========== USER TYPE SELECTION ==========
+  buyerOption.addEventListener('click', () => selectUserType('buyer'));
+  sellerOption.addEventListener('click', () => selectUserType('seller'));
+  
+  function selectUserType(type) {
+    selectedUserType = type; 
+    userTypeInput.value = type;
+    buyerOption.classList.remove('selected'); 
+    sellerOption.classList.remove('selected');
+    document.getElementById(`${type}Option`).classList.add('selected');
+  }
+
+  // ========== PROFILE PICTURE HANDLING ==========
+  profilePicContainer.addEventListener('click', () => profilePicInput.click());
+  
+  profilePicInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0]; 
+    if (!file) return;
+    if (!file.type.match('image.*')) { showMessage('Please select an image', 'error'); return; }
+    if (file.size > 5 * 1024 * 1024) { showMessage('File size <5MB', 'error'); return; }
+    try {
+      fileInfo.textContent = 'Processing...'; 
+      showGlobalLoading(true);
+      profilePicBase64 = await compressAndConvertToBase64(file); 
+      selectedProfilePic = file;
+      profilePicPreview.src = profilePicBase64;
+      const sizeInKB = Math.round(file.size / 1024);
+      fileInfo.textContent = `✓ Image ready (${sizeInKB}KB)`;
+      fileInfo.style.color = '#fcd535';
+      showMessage('Profile picture uploaded!', 'success');
+    } catch (error) { 
+      showMessage('Failed to process image', 'error'); 
+      fileInfo.textContent = 'Failed'; 
+    } finally { 
+      showGlobalLoading(false); 
+    }
+  });
+
+  function compressAndConvertToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader(); 
+      const img = new Image(); 
+      const canvas = document.createElement('canvas'); 
+      const ctx = canvas.getContext('2d');
+      reader.onload = (e) => {
+        img.onload = () => {
+          let width = img.width; 
+          let height = img.height; 
+          const maxSize = 400;
+          if (width > height && width > maxSize) { 
+            height = Math.round((height * maxSize) / width); 
+            width = maxSize; 
+          } else if (height > maxSize) { 
+            width = Math.round((width * maxSize) / height); 
+            height = maxSize; 
+          }
+          canvas.width = width; 
+          canvas.height = height;
+          ctx.drawImage(img, 0, 0, width, height);
+          const base64 = canvas.toDataURL('image/jpeg', 0.7);
+          const base64Size = Math.round((base64.length * 3) / 4);
+          if (base64Size > 150 * 1024) resolve(canvas.toDataURL('image/jpeg', 0.5));
+          else resolve(base64);
+        }; 
+        img.onerror = reject; 
+        img.src = e.target.result;
+      }; 
+      reader.onerror = reject; 
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ========== FIREBASE DATABASE FUNCTIONS ==========
+  async function storeUserData(userId, userData) {
+    const timestamp = Date.now(); 
+    const userRef = ref(database, 'users/' + userId);
+    const userInfo = { 
+      uid: userId, 
+      email: userData.email, 
+      name: userData.name, 
+      phone: userData.phone, 
+      address: userData.address, 
+      gender: userData.gender, 
+      dob: userData.dob, 
+      userType: userData.userType, 
+      profilePicture: profilePicBase64 || '', 
+      createdAt: timestamp, 
+      lastLogin: timestamp, 
+      accountStatus: 'active', 
+      emailVerified: false, 
+      tier: 'bronze', 
+      totalTradeVolume: 0, 
+      walletBalance: 0, 
+      kycStatus: 'pending', 
+      rewards: { 
+        buyerRewardRate: 0.005, 
+        sellerRewardRate: 0.01, 
+        totalEarned: 0, 
+        available: 0 
+      } 
+    };
+    await set(userRef, userInfo); 
+    return true;
+  }
+
+  async function checkEmailExists(email) {
+    try { 
+      const usersRef = ref(database, 'users'); 
+      const snapshot = await get(usersRef); 
+      if (snapshot.exists()) { 
+        const users = snapshot.val(); 
+        for (const userId in users) { 
+          if (users[userId].email === email) return true; 
+        } 
+      } 
+      return false; 
+    } catch (error) { throw error; }
+  }
+
+  async function getUserTypeFromDatabase(uid) {
+    try { 
+      const userRef = ref(database, 'users/' + uid); 
+      const snap = await get(userRef); 
+      return snap.exists() ? snap.val().userType : null; 
+    } catch { return null; }
+  }
+
+  async function updateLastLogin(userId) { 
+    try { 
+      const userRef = ref(database, 'users/' + userId); 
+      await update(userRef, { lastLogin: Date.now() }); 
+    } catch (error) {} 
+  }
+
+  // ========== OTP FUNCTIONS (NODEMAILER INTEGRATION) ==========
+  function generateOtp() { 
+    return Math.floor(100000 + Math.random() * 900000).toString(); 
+  }
+
+  /**
+   * Sends OTP via your backend API that uses Nodemailer
+   * Using your actual Render backend URL
+   */
+  async function sendOtpViaNodemailer(email, otp) {
+    try {
+      console.log('Sending OTP to:', email, 'using endpoint:', OTP_API_URL);
+      
+      const response = await fetch(OTP_API_URL, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          email: email, 
+          otp: otp
+        })
+      });
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Server response:', errorText);
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log('Email sent successfully:', result);
+      return true;
+    } catch (error) {
+      console.error('Nodemailer error:', error);
+      showMessage('Failed to send verification email. Please try again.', 'error');
+      return false;
+    }
+  }
+
+  function showOtpPanel(email) {
+    loginForm.classList.add('hidden');
+    registerForm.classList.add('hidden');
+    document.getElementById('authToggleRow').classList.add('hidden');
+    otpPanel.classList.remove('hidden');
+    otpEmailDisplay.textContent = email;
+    otpInputs.forEach(inp => inp.value = '');
+    otpInputs[0].focus();
+  }
+
+  // Resend OTP
+  async function resendOtp() {
+    if (!pendingUser) { 
+      showMessage('Session expired, please login again', 'error'); 
+      location.reload(); 
+      return; 
+    }
+    
+    currentOtpCode = generateOtp();
+    otpExpiry = Date.now() + 5 * 60 * 1000; // 5 minutes
+    
+    const sent = await sendOtpViaNodemailer(pendingUser.email, currentOtpCode);
+    if (sent) {
+      showMessage('New verification code sent!', 'success');
+    }
+  }
+
+  // Verify OTP
+  async function verifyOtp() {
+    const entered = otpInputs.map(i => i.value).join('');
+    if (entered.length !== 6 || !/^\d+$/.test(entered)) {
+      showMessage('Please enter a valid 6-digit code', 'error'); 
+      return;
+    }
+    
+    if (!pendingUser || !currentOtpCode) {
+      showMessage('Session expired. Please login again.', 'error'); 
+      location.reload(); 
+      return;
+    }
+    
+    if (Date.now() > otpExpiry) {
+      showMessage('OTP has expired. Please request a new one.', 'error'); 
+      return;
+    }
+
+    showGlobalLoading(true);
+    
+    if (entered === currentOtpCode) {
+      showMessage('OTP verified successfully! Logging you in...', 'success');
+      
+      try {
+        // Complete the login process
+        const userCred = await signInWithEmailAndPassword(auth, pendingUser.email, pendingUser.password);
+        const user = userCred.user;
+        await updateLastLogin(user.uid);
+        
+        // Redirect based on user type
+        setTimeout(() => {
+          if (pendingUser.userType === 'seller') {
+            window.location.href = 'seller/index.html';
+          } else if (pendingUser.userType === 'buyer') {
+            window.location.href = 'buyer/index.html';
+          } else {
+            window.location.href = 'dashboard.html';
+          }
+        }, 1500);
+      } catch (err) {
+        showMessage('Login failed after OTP verification', 'error');
+        showGlobalLoading(false);
+      }
+    } else {
+      showMessage('Invalid verification code', 'error');
+      showGlobalLoading(false);
+    }
+  }
+
+  // ========== LOGIN HANDLER (with OTP) ==========
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); 
+    const email = document.getElementById('loginEmail').value.trim(); 
+    const password = document.getElementById('loginPassword').value; 
+    const loginBtn = document.getElementById('loginBtn');
+    
+    if (!email || !password) { 
+      showMessage('Please fill in all fields', 'error'); 
+      return; 
+    }
+    
+    try { 
+      showButtonLoading(loginBtn, true, 'Verifying credentials...'); 
+      loginBtn.classList.add('pulse'); 
+      
+      // First verify credentials with Firebase
+      const userCredential = await signInWithEmailAndPassword(auth, email, password); 
+      const user = userCredential.user; 
+
+      // Get user type from database
+      const userType = await getUserTypeFromDatabase(user.uid);
+      
+      // Sign out immediately (we need OTP verification before final session)
+      await signOut(auth);
+      
+      // Store pending user data
+      pendingUser = { 
+        email, 
+        password, 
+        uid: user.uid, 
+        userType 
+      };
+      
+      // Generate OTP and send via Nodemailer
+      currentOtpCode = generateOtp();
+      otpExpiry = Date.now() + 5 * 60 * 1000; // 5 minutes
+      
+      const emailSent = await sendOtpViaNodemailer(email, currentOtpCode);
+      
+      if (!emailSent) {
+        throw new Error('Failed to send verification email');
+      }
+      
+      showMessage('Verification code sent to your email!', 'success');
+      showOtpPanel(email);
+      
+    } catch (error) { 
+      loginForm.classList.add('shake'); 
+      setTimeout(() => loginForm.classList.remove('shake'), 500); 
+      
+      let errorMessage = 'Login failed'; 
+      if (error.code === 'auth/invalid-email') errorMessage = 'Invalid email format'; 
+      else if (error.code === 'auth/user-not-found') errorMessage = 'No account found with this email'; 
+      else if (error.code === 'auth/wrong-password') errorMessage = 'Incorrect password'; 
+      else if (error.code === 'auth/invalid-credential') errorMessage = 'Invalid credentials'; 
+      else errorMessage = error.message; 
+      
+      showMessage(errorMessage, 'error'); 
+    } finally { 
+      showButtonLoading(loginBtn, false); 
+      loginBtn.classList.remove('pulse'); 
+    }
+  });
+
+  // ========== REGISTER HANDLER (unchanged) ==========
+  registerForm.addEventListener('submit', async (e) => {
+    e.preventDefault(); 
+    const registerBtn = document.getElementById('registerBtn');
+    
+    // Collect form data
+    const userData = { 
+      name: document.getElementById('registerName').value.trim(), 
+      email: document.getElementById('registerEmail').value.trim(), 
+      phone: document.getElementById('registerPhone').value.trim(), 
+      address: document.getElementById('registerAddress').value.trim(), 
+      gender: document.getElementById('registerGender').value, 
+      dob: document.getElementById('registerDob').value, 
+      userType: selectedUserType, 
+      password: document.getElementById('registerPassword').value, 
+      confirmPassword: document.getElementById('registerConfirmPassword').value 
+    };
+    
+    // Validation
+    let hasError = false; 
+    for (let key in userData) { 
+      if (!userData[key] && key !== 'confirmPassword' && key !== 'userType') { 
+        const el = document.getElementById(`register${key.charAt(0).toUpperCase()+key.slice(1)}`); 
+        if (el) { el.classList.add('shake'); hasError = true; } 
+      }
+    }
+    
+    if (!userData.userType) { 
+      showMessage('Please select buyer or seller', 'error'); 
+      hasError = true; 
+    }
+    
+    if (hasError) { 
+      showMessage('Please fill all required fields', 'error'); 
+      setTimeout(() => document.querySelectorAll('.shake').forEach(el => el.classList.remove('shake')), 500); 
+      return; 
+    }
+    
+    if (userData.password !== userData.confirmPassword) { 
+      showMessage('Passwords do not match', 'error'); 
+      return; 
+    }
+    
+    if (userData.password.length < 6) { 
+      showMessage('Password must be at least 6 characters', 'error'); 
+      return; 
+    }
+    
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; 
+    if (!emailRegex.test(userData.email)) { 
+      showMessage('Please enter a valid email address', 'error'); 
+      return; 
+    }
+    
+    const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/; 
+    if (!phoneRegex.test(userData.phone.replace(/[\s\-\(\)]/g, ''))) { 
+      showMessage('Please enter a valid phone number', 'error'); 
+      return; 
+    }
+    
+    const today = new Date(); 
+    const dobDate = new Date(userData.dob); 
+    let age = today.getFullYear() - dobDate.getFullYear(); 
+    const monthDiff = today.getMonth() - dobDate.getMonth(); 
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dobDate.getDate())) age--; 
+    if (age < 18) { 
+      showMessage('You must be at least 18 years old', 'error'); 
+      return; 
+    }
+
+    try {
+      showButtonLoading(registerBtn, true, 'Creating account...'); 
+      registerBtn.classList.add('pulse'); 
+      showGlobalLoading(true);
+      
+      // Check if email already exists
+      const emailExists = await checkEmailExists(userData.email);
+      if (emailExists) throw new Error('Email already registered');
+      
+      // Create Firebase user
+      const userCredential = await createUserWithEmailAndPassword(auth, userData.email, userData.password);
+      const user = userCredential.user;
+      
+      // Store user data in database
+      const { password: pwd, confirmPassword: cp, ...cleanData } = userData;
+      await storeUserData(user.uid, cleanData);
+      
+      showMessage(`Welcome! You get ${userData.userType === 'seller' ? '1%' : '0.5%'} rewards.`, 'success');
+      
+      // Redirect based on user type
+      setTimeout(() => { 
+        showGlobalLoading(false); 
+        if (userData.userType === 'seller') {
+          window.location.href = 'seller/index.html';
+        } else if (userData.userType === 'buyer') {
+          window.location.href = 'buyer/index.html';
+        } else {
+          window.location.href = 'dashboard.html';
+        }
+      }, 1500);
+      
+    } catch (error) {
+      registerForm.classList.add('shake'); 
+      setTimeout(() => registerForm.classList.remove('shake'), 500);
+      
+      let errorMessage = 'Registration failed'; 
+      if (error.code === 'auth/email-already-in-use' || error.message === 'Email already registered') 
+        errorMessage = 'Email already registered'; 
+      else 
+        errorMessage = error.message;
+      
+      showMessage(errorMessage, 'error');
+    } finally {
+      setTimeout(() => { 
+        showButtonLoading(registerBtn, false); 
+        registerBtn.classList.remove('pulse'); 
+        showGlobalLoading(false); 
+      }, 500);
+    }
+  });
+
+  // ========== OTP EVENT LISTENERS ==========
+  verifyOtpBtn.addEventListener('click', verifyOtp);
+  resendLink.addEventListener('click', resendOtp);
+
+  // Auto-tab between OTP inputs
+  otpInputs.forEach((input, idx) => {
+    input.addEventListener('input', (e) => {
+      if (e.target.value.length === 1 && idx < otpInputs.length - 1) {
+        otpInputs[idx + 1].focus();
+      }
+    });
+    
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+        otpInputs[idx - 1].focus();
+      }
+    });
+  });
+
+  // Initialize user type
+  selectUserType('both');
+  fetch('https://otp-backend-hewk.onrender.com/api/send-otp', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email: 'monfungn@gmail.com', otp: '123456' })
+})
+.then(res => res.json())
+.then(data => console.log('Response:', data))
+.catch(err => console.error('Error:', err));
+</script>
+
+<!-- Global password toggle -->
+<script>
+  function togglePassword(inputId, toggleIconId) {
+    const passwordInput = document.getElementById(inputId);
+    const toggleIcon = document.getElementById(toggleIconId);
+    if (passwordInput.type === 'password') {
+      passwordInput.type = 'text';
+      toggleIcon.classList.remove('fa-eye');
+      toggleIcon.classList.add('fa-eye-slash');
+    } else {
+      passwordInput.type = 'password';
+      toggleIcon.classList.remove('fa-eye-slash');
+      toggleIcon.classList.add('fa-eye');
+    }
+  }
+</script>
+</body>
+</html>
